@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.egg-info/
+.DS_Store
+.coverage
+.mypy_cache/
+build/
+dist/
+*.spec
+
+# One-off local dataset review artifact; not part of the reusable application.
+/scripts/build_reviewed_timestamp_report.py
