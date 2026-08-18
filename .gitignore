@@ -12,3 +12,16 @@ dist/
 
 # One-off local dataset review artifact; not part of the reusable application.
 /scripts/build_reviewed_timestamp_report.py
+
+# Detection work: code and trained heads are tracked; data is not.
+# Crops are frames from copyrighted films and personal footage, and the
+# label/manifest files embed local absolute paths.
+detector/**/__pycache__/
+dataset*/
+harvest*/
+*.npz
+labels*.json
+manifest.json
+*.mp4
+*.mkv
+*.jpg

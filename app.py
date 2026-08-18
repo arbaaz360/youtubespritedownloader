@@ -36,12 +36,98 @@ VIDEO_EXAMPLE_URL = "https://www.youtube.com/watch?v=WQm6ZJ921y8"
 CHANNEL_EXAMPLE_URL = "https://www.youtube.com/@OpenAI"
 
 
+
+
+DOCKER_IMAGE = "person-video-extractor:local"
+
+
+def _stop_detection_containers() -> int:
+    """Stop any detection container this app started.
+
+    run.ps1 launches `docker run --rm --init` with no --name, and killing the
+    pwsh wrapper only kills the docker *client* -- the container keeps running
+    on the GPU. Cancelling or closing the app therefore silently orphaned a
+    container each time, and three could end up competing for the same GPU.
+    Filtering by ancestor image is the only handle we have without a name.
+    """
+
+    try:
+        found = subprocess.run(
+            ["docker", "ps", "--filter", f"ancestor={DOCKER_IMAGE}", "-q"],
+            capture_output=True, text=True, timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).stdout.split()
+        for container in found:
+            subprocess.run(["docker", "stop", "-t", "5", container],
+                           capture_output=True, timeout=60,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return len(found)
+    except Exception:
+        return 0
+
+
+
+def _python_exe() -> str:
+    """A console python for subprocesses.
+
+    The desktop shortcut launches us with pythonw.exe, which has no console;
+    hand long-running children a python.exe so their output streams normally.
+    """
+
+    exe = Path(sys.executable)
+    if exe.name.lower() == "pythonw.exe":
+        console = exe.with_name("python.exe")
+        if console.exists():
+            return str(console)
+    return str(exe)
+
+
+def _native_ready(root: Path) -> tuple[bool, str]:
+    """Can the detector run on the host, skipping Docker entirely?
+
+    Docker Desktop reads the video through a VM bind mount, measured at ~139
+    frames/sec against ~265 natively on the same file. Check rather than
+    assume: the host needs cv2, onnxruntime and the person_extractor package.
+    """
+
+    if not (root / "tools" / "detect_cleavage_local.py").exists():
+        return False, "detect_cleavage_local.py not found"
+    try:
+        probe = subprocess.run(
+            [_python_exe(), "-c", "import cv2, onnxruntime, numpy; import person_extractor.cleavage"],
+            cwd=str(root), capture_output=True, timeout=120,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if probe.returncode != 0:
+            tail = probe.stderr.decode("utf-8", "replace").strip().splitlines()
+            return False, (tail[-1][:110] if tail else "import failed")
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+    return True, "ok"
+
+
+def _project_root() -> Path:
+    """Directory containing run.ps1 -- the launcher the detection commands call.
+
+    The GUI lives one level below it, and subprocess inherits *our* working
+    directory, not the script's. Launched from anywhere but the Extractor root,
+    ".\run.ps1" silently fails to resolve and pwsh exits 1 before anything
+    runs. Walk up and find it rather than assuming.
+    """
+
+    here = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    for candidate in (here, *here.parents):
+        if (candidate / "run.ps1").exists():
+            return candidate
+    return Path(__file__).resolve().parent.parent
+
+
 class TimelineThumbnailApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         self.root.title(APP_NAME)
-        self.root.minsize(680, 600)
-        self.root.geometry("760x680")
+        self.root.minsize(680, 760)
+        self.root.geometry("760x860")
 
         self.mode_var = tk.StringVar(value="video")
         self.url_var = tk.StringVar()
@@ -50,12 +136,21 @@ class TimelineThumbnailApp:
         self.include_channel_tabs_var = tk.BooleanVar(value=True)
         self.resume_batch_var = tk.BooleanVar(value=True)
         self.parallel_workers_var = tk.IntVar(value=4)
+        
+        self.local_threshold_var = tk.DoubleVar(value=0.55)
+        self.extract_fps_var = tk.DoubleVar(value=1.0)
+        self.time_str_var = tk.StringVar(value="")
         self.subtitle_var = tk.StringVar()
         self.url_label_var = tk.StringVar()
         self.example_var = tk.StringVar()
         self.primary_button_var = tk.StringVar()
         self.status_var = tk.StringVar(value="Ready")
         self.progress_var = tk.DoubleVar(value=0)
+
+        # Pipeline vars
+        self.pipe_fetch_var = tk.BooleanVar(value=True)
+        self.pipe_download_var = tk.BooleanVar(value=True)
+        self.pipe_detect_var = tk.BooleanVar(value=True)
 
         self._events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._cancel_event = threading.Event()
@@ -79,11 +174,27 @@ class TimelineThumbnailApp:
         style.configure("Title.TLabel", font=("TkDefaultFont", 18, "bold"))
         style.configure("Subtitle.TLabel", foreground="#555555")
 
+    # Ordered best-first. v3 exists on disk but measured worse than v2 at
+    # generalising to unseen videos, so it is deliberately not offered.
+    # Best first. v3 = v2's data plus 8 more videos and C=0.01; the stronger
+    # regularisation measured +0.044 AP leave-one-video-out, the extra data
+    # measured neutral. v1 is kept only for comparison -- it was fitted on
+    # 16 positives and fires on ~0.1% of frames.
+    AVAILABLE_HEADS = (
+        ("v3 - all 12 videos, C=0.01", "models/cleavage_head_v3.json"),
+        ("v2 - 4 videos, C=0.1", "models/cleavage_head_v2.json"),
+        ("v1 - original (16 positives)", "models/cleavage_head.json"),
+    )
+
     def _build_ui(self) -> None:
+        self.available_heads = list(self.AVAILABLE_HEADS)
+        self.head_var = tk.StringVar()
+        self.native_var = tk.BooleanVar(value=True)
+        self.top_scenes_var = tk.IntVar(value=60)
         outer = ttk.Frame(self.root, padding=24)
         outer.pack(fill="both", expand=True)
         outer.columnconfigure(0, weight=1)
-        outer.rowconfigure(10, weight=1)
+        outer.rowconfigure(10, weight=1, minsize=220)
 
         ttk.Label(outer, text="YouTube Timeline & Channel Tools", style="Title.TLabel").grid(
             row=0, column=0, sticky="w"
@@ -120,7 +231,23 @@ class TimelineThumbnailApp:
             variable=self.mode_var,
             command=self._on_mode_changed,
         )
-        self.batch_mode_button.grid(row=1, column=0, columnspan=2, sticky="w", pady=(7, 0))
+        self.batch_mode_button.grid(row=1, column=0, sticky="w", pady=(7, 0))
+        self.pipeline_mode_button = ttk.Radiobutton(
+            mode_row,
+            text="Full Extraction Pipeline",
+            value="pipeline",
+            variable=self.mode_var,
+            command=self._on_mode_changed,
+        )
+        self.pipeline_mode_button.grid(row=1, column=1, sticky="w", pady=(7, 0))
+        self.local_mode_button = ttk.Radiobutton(
+            mode_row,
+            text="Local Video Detection",
+            value="local",
+            variable=self.mode_var,
+            command=self._on_mode_changed,
+        )
+        self.local_mode_button.grid(row=2, column=0, sticky="w", pady=(7, 0))
 
         ttk.Label(outer, textvariable=self.url_label_var).grid(row=4, column=0, sticky="w")
         input_row = ttk.Frame(outer)
@@ -186,12 +313,115 @@ class TimelineThumbnailApp:
             style="Subtitle.TLabel",
         ).grid(row=1, column=2, sticky="w", pady=(8, 0))
 
+        self.pipeline_options = ttk.Frame(outer)
+        self.pipeline_options.grid(row=9, column=0, sticky="w", pady=(0, 18))
+        self.pipe_fetch_check = ttk.Checkbutton(
+            self.pipeline_options,
+            text="Fetch video URLs from channel",
+            variable=self.pipe_fetch_var,
+            command=self._on_pipeline_checks_changed,
+        )
+        self.pipe_fetch_check.grid(row=0, column=0, sticky="w")
+        self.pipe_download_check = ttk.Checkbutton(
+            self.pipeline_options,
+            text="Download storyboard sprite sheets",
+            variable=self.pipe_download_var,
+            command=self._on_pipeline_checks_changed,
+        )
+        self.pipe_download_check.grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.pipe_detect_check = ttk.Checkbutton(
+            self.pipeline_options,
+            text="Detect cleavage & generate HTML gallery (Requires Docker)",
+            variable=self.pipe_detect_var,
+            command=self._on_pipeline_checks_changed,
+        )
+        self.pipe_detect_check.grid(row=2, column=0, sticky="w", pady=(4, 0))
+
+        self.local_options = ttk.Frame(outer)
+        self.local_options.grid(row=9, column=0, sticky="w", pady=(0, 18))
+        ttk.Label(
+            self.local_options, 
+            text="Minimum Detection Score (Default 0.55. Lowering this will increase false positives!):"
+        ).grid(row=0, column=0, sticky="w")
+        
+        slider_frame = ttk.Frame(self.local_options)
+        slider_frame.grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.threshold_slider = ttk.Scale(
+            slider_frame, from_=0.0, to=1.0, variable=self.local_threshold_var, orient="horizontal", length=200
+        )
+        self.threshold_slider.grid(row=0, column=0, sticky="w")
+        self.threshold_label = ttk.Label(slider_frame, text="0.55")
+        self.threshold_label.grid(row=0, column=1, padx=(8, 0))
+        self.local_threshold_var.trace_add("write", lambda *_: self.threshold_label.config(text=f"{self.local_threshold_var.get():.2f}"))
+        
+        top_frame = ttk.Frame(self.local_options)
+        top_frame.grid(row=6, column=0, sticky="w", pady=(10, 0))
+        ttk.Label(top_frame, text="Max results (frames):").grid(row=0, column=0, sticky="w")
+        self.top_scenes_spin = ttk.Spinbox(
+            top_frame, from_=0, to=500, increment=10, textvariable=self.top_scenes_var, width=6
+        )
+        self.top_scenes_spin.grid(row=0, column=1, padx=(8, 0))
+        ttk.Label(
+            top_frame,
+            text="Roughly how many frames to return, taken from the best-scoring moments "
+                 "and spread across the video. 0 = use the score threshold instead. "
+                 "Recommended: the score is not comparable between videos.",
+            style="Subtitle.TLabel", wraplength=520, justify="left",
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 0))
+
+        fps_frame = ttk.Frame(self.local_options)
+        fps_frame.grid(row=2, column=0, sticky="w", pady=(10, 0))
+        ttk.Label(fps_frame, text="Extraction FPS:").grid(row=0, column=0, sticky="w")
+        self.extract_fps_spin = ttk.Spinbox(
+            fps_frame, from_=0.1, to=60.0, increment=0.1, textvariable=self.extract_fps_var, width=5
+        )
+        self.extract_fps_spin.grid(row=0, column=1, padx=(8, 0))
+        ttk.Label(fps_frame, text="(Default 1.0. Higher = slower but catches quick flashes)").grid(row=0, column=2, padx=(8, 0))
+        
+        head_frame = ttk.Frame(self.local_options)
+        head_frame.grid(row=4, column=0, sticky="w", pady=(10, 0))
+        ttk.Label(head_frame, text="Detection model:").grid(row=0, column=0, sticky="w")
+        self.head_combo = ttk.Combobox(
+            head_frame, textvariable=self.head_var, state="readonly", width=34,
+            values=[f"{label}  ({path})" for label, path in self.available_heads],
+        )
+        self.head_combo.grid(row=0, column=1, padx=(8, 0))
+        self.head_combo.current(0)
+        self.head_note = ttk.Label(
+            head_frame,
+            text="v3 is trained on all 12 labelled videos. Leave \"Max scenes\" set rather than tuning the threshold — the score is not comparable between videos.",
+            style="Subtitle.TLabel",
+        )
+        self.head_note.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        self.use_llm_var = tk.BooleanVar(value=False)
+        self.native_check = ttk.Checkbutton(
+            self.local_options,
+            text="Run natively without Docker (about 2x faster)",
+            variable=self.native_var,
+        )
+        self.native_check.grid(row=5, column=0, sticky="w", pady=(8, 0))
+
+        self.use_llm_check = ttk.Checkbutton(
+            self.local_options,
+            text="Use Vision LLM instead of the detection model (slower; requires LM Studio)",
+            variable=self.use_llm_var,
+            command=self._on_llm_toggled,
+        )
+        self.use_llm_check.grid(row=3, column=0, sticky="w", pady=(10, 0))
+
+        self._on_llm_toggled()
+
         activity = ttk.LabelFrame(outer, text="Activity", padding=12)
         activity.grid(row=10, column=0, sticky="nsew")
         activity.columnconfigure(0, weight=1)
         activity.rowconfigure(2, weight=1)
 
-        ttk.Label(activity, textvariable=self.status_var).grid(row=0, column=0, sticky="w")
+        activity_header = ttk.Frame(activity)
+        activity_header.grid(row=0, column=0, sticky="ew")
+        activity_header.columnconfigure(1, weight=1)
+        ttk.Label(activity_header, textvariable=self.status_var).grid(row=0, column=0, sticky="w")
+        ttk.Label(activity_header, textvariable=self.time_str_var, foreground="#888888").grid(row=0, column=1, sticky="e")
         self.progress = ttk.Progressbar(
             activity,
             variable=self.progress_var,
@@ -235,6 +465,23 @@ class TimelineThumbnailApp:
         )
         self.download_button.grid(row=0, column=3)
 
+    def _on_llm_toggled(self) -> None:
+        """The LLM replaces the head rather than augmenting it.
+
+        detect_cleavage_local.py does `head = LLMCleavageHead(...)` when
+        --use-llm is set, discarding --head entirely. Leaving both controls
+        live made the model dropdown look effective when it was inert.
+        """
+
+        using_llm = self.use_llm_var.get()
+        self.head_combo.configure(state="disabled" if using_llm else "readonly")
+        self.head_note.configure(
+            text=("Vision LLM is scoring - the detection model above is ignored. "
+                  "Measured worse than v2 on your labels, and much slower.")
+            if using_llm else
+            "v3 is trained on all 12 labelled videos. Leave \"Max scenes\" set rather than tuning the threshold — the score is not comparable between videos."
+        )
+
     def _on_mode_changed(self) -> None:
         mode = self.mode_var.get()
         if mode == "channel":
@@ -246,6 +493,8 @@ class TimelineThumbnailApp:
             self.primary_button_var.set("Export Channel Links")
             self.keep_sheets_check.grid_remove()
             self.batch_options.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
             self.include_channel_tabs_check.grid()
             self.list_browse_button.grid_remove()
         elif mode == "batch":
@@ -257,8 +506,32 @@ class TimelineThumbnailApp:
             self.primary_button_var.set("Download Sprite Sheets")
             self.keep_sheets_check.grid_remove()
             self.include_channel_tabs_check.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
             self.batch_options.grid()
             self.list_browse_button.grid()
+        elif mode == "pipeline":
+            self.subtitle_var.set("Run the full channel extraction, download, and AI detection pipeline.")
+            self.primary_button_var.set("Start Pipeline")
+            self.keep_sheets_check.grid_remove()
+            self.include_channel_tabs_check.grid_remove()
+            self.batch_options.grid_remove()
+            self.local_options.grid_remove()
+            self.pipeline_options.grid()
+            self.list_browse_button.configure(text="Choose List…")
+            self._on_pipeline_checks_changed()
+        elif mode == "local":
+            self.subtitle_var.set("Run AI cleavage detection on local video files (requires Docker).")
+            self.url_label_var.set("Local Video Files")
+            self.example_var.set("Choose one or more local video files (.mp4, .mkv, etc.)")
+            self.primary_button_var.set("Start Detection")
+            self.keep_sheets_check.grid_remove()
+            self.include_channel_tabs_check.grid_remove()
+            self.batch_options.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid()
+            self.list_browse_button.grid()
+            self.list_browse_button.configure(text="Choose Videos…")
         else:
             self.subtitle_var.set(
                 "Download every timeline preview without scrubbing through the video."
@@ -268,8 +541,22 @@ class TimelineThumbnailApp:
             self.primary_button_var.set("Download Thumbnails")
             self.include_channel_tabs_check.grid_remove()
             self.batch_options.grid_remove()
+            self.pipeline_options.grid_remove()
             self.keep_sheets_check.grid()
             self.list_browse_button.grid_remove()
+            self.list_browse_button.configure(text="Choose List…")
+
+    def _on_pipeline_checks_changed(self) -> None:
+        if self.mode_var.get() != "pipeline":
+            return
+        if self.pipe_fetch_var.get():
+            self.url_label_var.set("YouTube channel URL")
+            self.example_var.set(f"Example: {CHANNEL_EXAMPLE_URL}")
+            self.list_browse_button.grid_remove()
+        elif self.pipe_download_var.get() or self.pipe_detect_var.get():
+            self.url_label_var.set("Channel Workspace Folder")
+            self.example_var.set("Choose the folder created by the channel export step (contains video_links)")
+            self.list_browse_button.grid()
 
     def _choose_folder(self) -> None:
         selected = filedialog.askdirectory(
@@ -279,21 +566,40 @@ class TimelineThumbnailApp:
             self.output_var.set(selected)
 
     def _choose_link_list(self) -> None:
-        initial_directory = (
-            str(self._last_link_list.parent)
-            if self._last_link_list and self._last_link_list.exists()
-            else self.output_var.get() or str(Path.home())
-        )
-        selected = filedialog.askopenfilename(
-            title="Choose exported YouTube link list",
-            initialdir=initial_directory,
-            filetypes=[
-                ("YouTube link lists", "*.txt *.csv"),
-                ("Text files", "*.txt"),
-                ("CSV files", "*.csv"),
-                ("All files", "*.*"),
-            ],
-        )
+        if self.mode_var.get() == "local":
+            selected = filedialog.askopenfilenames(
+                title="Choose Local Video Files",
+                initialdir=self.output_var.get() or str(Path.home()),
+                filetypes=[
+                    ("Video files", "*.mp4 *.mkv *.webm *.avi *.mov"),
+                    ("All files", "*.*"),
+                ],
+            )
+            if selected:
+                self.url_var.set("|".join(selected))
+            return
+
+        if self.mode_var.get() == "pipeline" and not self.pipe_fetch_var.get():
+            selected = filedialog.askdirectory(
+                title="Choose Channel Workspace Folder",
+                initialdir=self.output_var.get() or str(Path.home())
+            )
+        else:
+            initial_directory = (
+                str(self._last_link_list.parent)
+                if self._last_link_list and self._last_link_list.exists()
+                else self.output_var.get() or str(Path.home())
+            )
+            selected = filedialog.askopenfilename(
+                title="Choose exported YouTube link list",
+                initialdir=initial_directory,
+                filetypes=[
+                    ("YouTube link lists", "*.txt *.csv"),
+                    ("Text files", "*.txt"),
+                    ("CSV files", "*.csv"),
+                    ("All files", "*.*"),
+                ],
+            )
         if selected:
             self.url_var.set(selected)
 
@@ -329,19 +635,34 @@ class TimelineThumbnailApp:
             self._worker = threading.Thread(
                 target=self._run_channel_export,
                 args=(url, output, self.include_channel_tabs_var.get()),
-                name="channel-link-export",
+                name="channel-export",
                 daemon=True,
             )
         elif mode == "batch":
             self._worker = threading.Thread(
                 target=self._run_batch_download,
+                args=(url, output, self.resume_batch_var.get(), self.parallel_workers_var.get()),
+                name="batch-download",
+                daemon=True,
+            )
+        elif mode == "pipeline":
+            self._worker = threading.Thread(
+                target=self._run_pipeline,
                 args=(
                     url,
                     output,
-                    self.resume_batch_var.get(),
-                    self.parallel_workers_var.get(),
+                    self.pipe_fetch_var.get(),
+                    self.pipe_download_var.get(),
+                    self.pipe_detect_var.get(),
                 ),
-                name="batch-storyboard-download",
+                name="pipeline",
+                daemon=True,
+            )
+        elif mode == "local":
+            self._worker = threading.Thread(
+                target=self._run_local_detection,
+                args=(url, output),
+                name="local-detection",
                 daemon=True,
             )
         else:
@@ -418,11 +739,244 @@ class TimelineThumbnailApp:
         except Exception as exc:
             self._events.put(("error", f"Unexpected error: {exc}"))
 
+    def _run_pipeline(
+        self, input_path: str, output: str, do_fetch: bool, do_download: bool, do_detect: bool
+    ) -> None:
+        try:
+            self._events.put(("log", "=== Starting Full Extraction Pipeline ==="))
+            
+            workspace_folder = Path(output)
+            list_file = None
+            
+            # Step 1: Fetch URLs
+            if do_fetch:
+                self._events.put(("log", f"Step 1: Fetching video URLs from {input_path}..."))
+                result = export_channel_links(
+                    input_path, output, include_shorts_and_streams=False,
+                    cancel_event=self._cancel_event,
+                    progress_callback=lambda done, total, msg: self._events.put(("progress", (done, total, f"[Fetch] {msg}"))),
+                    log_callback=lambda msg: self._events.put(("log", msg))
+                )
+                if not result.text_file or not Path(result.text_file).exists():
+                    raise ValueError("Failed to generate video links file.")
+                workspace_folder = Path(result.output_directory)
+                list_file = str(result.text_file)
+                self._events.put(("log", f"Step 1 Complete. Workspace: {workspace_folder}"))
+            else:
+                workspace_folder = Path(input_path)
+                txt_path = workspace_folder / "video_links.txt"
+                csv_path = workspace_folder / "video_links.csv"
+                if txt_path.exists():
+                    list_file = str(txt_path)
+                elif csv_path.exists():
+                    list_file = str(csv_path)
+
+            # Step 2: Download Sprite Sheets
+            frames_csv = None
+            if do_download:
+                if not list_file:
+                    raise ValueError(f"Could not find video_links.txt or .csv in {workspace_folder}")
+                self._events.put(("log", f"Step 2: Downloading sprite sheets from {list_file}..."))
+                
+                batch_result = download_sprite_sheets_from_list(
+                    list_file, str(workspace_folder), resume=True, max_workers=4,
+                    cancel_event=self._cancel_event,
+                    progress_callback=lambda done, total, msg: self._events.put(("progress", (done, total, f"[Download] {msg}"))),
+                    log_callback=lambda msg: self._events.put(("log", msg))
+                )
+                
+                # The downloader will have put the sheets in `workspace_folder / {batch_stem}`
+                frames_csv = Path(batch_result.output_directory) / "all_frames.csv"
+                self._events.put(("log", f"Step 2 Complete. Downloaded: {batch_result.downloaded_count}, CSV: {frames_csv}"))
+            elif do_detect and not do_download:
+                # Find all_frames.csv recursively in workspace_folder
+                found = list(workspace_folder.rglob("all_frames.csv"))
+                if not found:
+                    raise ValueError(f"Could not find all_frames.csv in {workspace_folder}")
+                frames_csv = found[0]
+
+            # Step 3: Run Detection
+            if do_detect:
+                if not frames_csv or not frames_csv.exists():
+                    raise ValueError(f"Required file all_frames.csv not found.")
+                
+                self._events.put(("log", "Step 3: Running cleavage detection..."))
+                self._events.put(("progress", (0, 0, "[Detect] Running detection models in Docker...")))
+                
+                # Convert paths to be relative to workspace for docker
+                # Workspace is typically c:/Users/ASUS/Downloads/AI/Extractor
+                workspace_dir = Path(os.getcwd()).resolve()
+                try:
+                    rel_csv = Path(frames_csv).resolve().relative_to(workspace_dir)
+                    # We output the html in workspace_folder / thumbnail_eval
+                    rel_out = Path(workspace_folder).resolve().relative_to(workspace_dir)
+                except ValueError:
+                    raise ValueError("Output directory must be inside the Extractor workspace to use Docker.")
+
+                docker_csv = f"/work/{rel_csv.as_posix()}"
+                docker_out = f"/work/{rel_out.as_posix()}/thumbnail_eval"
+
+                # Invoke run.ps1 which runs python in docker
+                cmd = [
+                    "pwsh", "-Command",
+                    f".\\run.ps1 python /work/tools/detect_cleavage.py --csv '{docker_csv}' --output-dir '{docker_out}'"
+                ]
+                
+                self._events.put(("log", f"Executing: {' '.join(cmd)}"))
+                
+                # We start subprocess manually so we can poll cancel_event
+                process = subprocess.Popen(
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+                    universal_newlines=True, cwd=str(_project_root())
+                )
+                
+                while True:
+                    if self._cancel_event.is_set():
+                        process.kill()
+                        raise BatchStoryboardCancelled("Pipeline cancelled by user.")
+                        
+                    line = process.stdout.readline() if process.stdout else ""
+                    if not line and process.poll() is not None:
+                        break
+                        
+                    if line:
+                        self._events.put(("log", line.strip()))
+                        
+                if process.returncode != 0:
+                    raise RuntimeError(f"Detection script failed with code {process.returncode}")
+                    
+                self._events.put(("log", "Step 3 Complete."))
+                self._last_output = workspace_folder / "thumbnail_eval"
+
+            self._events.put(("pipeline_complete", "Full Extraction Pipeline completed successfully!\\n\\nCheck the Activity log for details."))
+        except (ChannelExportCancelled, BatchStoryboardCancelled) as exc:
+            self._events.put(("cancelled", str(exc)))
+        except (ChannelExportError, BatchStoryboardError, ValueError, RuntimeError) as exc:
+            self._events.put(("error", str(exc)))
+        except Exception as exc:
+            self._events.put(("error", f"Unexpected error: {exc}"))
+
+    def _run_local_detection(self, input_paths_str: str, output: str) -> None:
+        try:
+            self._events.put(("log", "=== Starting Local Video Detection ==="))
+            # Windows "Copy as path" wraps in double quotes. A quoted string is
+            # not an absolute path, so Path(...).resolve() silently prepends the
+            # working directory and the file is never found -- the scan then
+            # reports success with 0 matches.
+            video_files = [v.strip().strip('"').strip("'")
+                           for v in input_paths_str.split("|") if v.strip()]
+            missing = [v for v in video_files if not Path(v).is_file()]
+            if missing:
+                raise RuntimeError("Video file not found: " + "; ".join(missing))
+            output_dir = Path(output) / "local_eval"
+            output_dir.mkdir(parents=True, exist_ok=True)
+            
+            self._events.put(("log", f"Processing {len(video_files)} local videos..."))
+            self._events.put(("progress", (0, 0, "[Detect] Running local detection...")))
+            
+            threshold = self.local_threshold_var.get()
+            extract_fps = self.extract_fps_var.get()
+            use_llm = self.use_llm_var.get()
+            head = self.available_heads[max(0, self.head_combo.current())][1]
+            root = _project_root()
+            native = self.native_var.get()
+            if native:
+                ok, why = _native_ready(root)
+                if not ok:
+                    self._events.put(("log", f"Native run unavailable ({why}); using Docker."))
+                    native = False
+
+            if native:
+                # argv list, no shell -- paths with spaces need no quoting
+                cmd = [_python_exe(), "tools/detect_cleavage_local.py",
+                       "--output", str(output_dir.resolve()),
+                       "--threshold", f"{threshold:.2f}",
+                       "--extract-fps", f"{extract_fps:.2f}",
+                       "--head", head]
+                if self.top_scenes_var.get():
+                    cmd += ["--top-scenes", str(self.top_scenes_var.get())]
+                if use_llm:
+                    # host.docker.internal only resolves inside the container
+                    cmd += ["--use-llm", "--llm-endpoint",
+                            "http://localhost:1234/v1/chat/completions"]
+                for vf in video_files:
+                    cmd += ["--video", str(Path(vf).resolve())]
+            else:
+                cmd = [
+                    "pwsh", "-Command",
+                    f".\run.ps1 python /work/tools/detect_cleavage_local.py"
+                    f" --output '{output_dir.resolve()}' --threshold {threshold:.2f}"
+                    f" --extract-fps {extract_fps:.2f} --head '/work/{head}'"
+                ]
+                if self.top_scenes_var.get():
+                    cmd[-1] += f" --top-scenes {self.top_scenes_var.get()}"
+                if use_llm:
+                    cmd[-1] += " --use-llm"
+                for vf in video_files:
+                    cmd[-1] += f" --video '{Path(vf).resolve()}'"
+
+            self._events.put(("log", f"Executing: {' '.join(cmd)}"))
+            
+            # Subprocess to run docker
+            process = subprocess.Popen(
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+                universal_newlines=True, cwd=str(_project_root())
+            )
+            
+            import time
+            import re
+            start_time = time.time()
+            self._events.put(("time_update", "Elapsed: 00:00 | ETA: --:--"))
+            
+            while True:
+                if self._cancel_event.is_set():
+                    process.kill()
+                    _stop_detection_containers()
+                    raise RuntimeError("Detection cancelled by user.")
+                    
+                line = process.stdout.readline() if process.stdout else ""
+                if not line and process.poll() is not None:
+                    break
+                    
+                if line:
+                    self._events.put(("log", line.strip()))
+                    
+                    match = re.search(r"Read (\d+) frames \((\d+)s / (\d+)s\)", line)
+                    if match:
+                        current_vid_sec = int(match.group(2))
+                        total_vid_sec = int(match.group(3))
+                        if total_vid_sec > 0:
+                            elapsed = time.time() - start_time
+                            progress_pct = current_vid_sec / total_vid_sec
+                            if progress_pct > 0.01:
+                                total_est = elapsed / progress_pct
+                                eta = max(0, total_est - elapsed)
+                                
+                                elapsed_mins, elapsed_secs = divmod(int(elapsed), 60)
+                                eta_mins, eta_secs = divmod(int(eta), 60)
+                                
+                                time_str = f"Elapsed: {elapsed_mins:02d}:{elapsed_secs:02d} | ETA: {eta_mins:02d}:{eta_secs:02d}"
+                                self._events.put(("time_update", time_str))
+                    
+            if process.returncode != 0:
+                raise RuntimeError(f"Detection script failed with code {process.returncode}")
+                
+            self._events.put(("log", "Local Video Detection Complete."))
+            self._last_output = output_dir
+            self._events.put(("pipeline_complete", "Local video detection completed successfully!\\n\\nCheck the Activity log for details."))
+        except RuntimeError as exc:
+            self._events.put(("error", str(exc)))
+        except Exception as exc:
+            self._events.put(("error", f"Unexpected error: {exc}"))
+
     def _cancel_download(self) -> None:
         if self._worker and self._worker.is_alive():
             self._cancel_event.set()
             self.status_var.set("Cancelling…")
             self.cancel_button.configure(state="disabled")
+            stopped = _stop_detection_containers()
+            if stopped:
+                self._append_log(f"Stopped {stopped} running detection container(s).")
 
     def _drain_events(self) -> None:
         try:
@@ -442,12 +996,16 @@ class TimelineThumbnailApp:
                             self.progress.start(12)
                 elif event == "log":
                     self._append_log(str(payload))
+                elif event == "time_update":
+                    self.time_str_var.set(str(payload))
                 elif event == "storyboard_complete":
                     self._handle_storyboard_complete(payload)  # type: ignore[arg-type]
                 elif event == "channel_complete":
                     self._handle_channel_complete(payload)  # type: ignore[arg-type]
                 elif event == "batch_complete":
                     self._handle_batch_complete(payload)  # type: ignore[arg-type]
+                elif event == "pipeline_complete":
+                    self._handle_pipeline_complete(payload)  # type: ignore[arg-type]
                 elif event == "cancelled":
                     self._handle_cancelled(str(payload))
                 elif event == "error":
@@ -509,6 +1067,15 @@ class TimelineThumbnailApp:
             f"{result.output_directory}",
         )
 
+    def _handle_pipeline_complete(self, result_msg: str) -> None:
+        self.progress.stop()
+        self.progress.configure(mode="determinate")
+        self.progress_var.set(100)
+        self.status_var.set("Pipeline finished")
+        self._set_running(False)
+        self.open_button.configure(state="normal")
+        messagebox.showinfo(APP_NAME, result_msg)
+
     def _handle_cancelled(self, message: str) -> None:
         self.progress.stop()
         self.progress.configure(mode="determinate")
@@ -532,6 +1099,9 @@ class TimelineThumbnailApp:
         self.keep_sheets_check.configure(state=normal_or_disabled)
         self.include_channel_tabs_check.configure(state=normal_or_disabled)
         self.resume_batch_check.configure(state=normal_or_disabled)
+        self.pipe_fetch_check.configure(state=normal_or_disabled)
+        self.pipe_download_check.configure(state=normal_or_disabled)
+        self.pipe_detect_check.configure(state=normal_or_disabled)
         self.parallel_workers_spinbox.configure(
             state="disabled" if running else "readonly"
         )
@@ -539,6 +1109,8 @@ class TimelineThumbnailApp:
         self.video_mode_button.configure(state=normal_or_disabled)
         self.channel_mode_button.configure(state=normal_or_disabled)
         self.batch_mode_button.configure(state=normal_or_disabled)
+        self.pipeline_mode_button.configure(state=normal_or_disabled)
+        self.local_mode_button.configure(state=normal_or_disabled)
         self.download_button.configure(state=normal_or_disabled)
         self.cancel_button.configure(state="normal" if running else "disabled")
         if running:
@@ -578,6 +1150,7 @@ class TimelineThumbnailApp:
             if not should_close:
                 return
             self._cancel_event.set()
+            _stop_detection_containers()
         self.root.destroy()
 
 
