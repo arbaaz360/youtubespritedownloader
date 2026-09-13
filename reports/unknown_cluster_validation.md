@@ -1,0 +1,51 @@
+# Unknown Cluster Validation
+
+| Cluster ID | Members | Mean Sim | Min Sim | Status |
+|---|---|---|---|---|
+| person_cluster_001 | 2 | 0.701 | 0.701 | STABLE |
+| person_cluster_002 | 4 | 0.685 | 0.634 | REVIEW_REQUIRED |
+| person_cluster_003 | 2 | 0.903 | 0.903 | STABLE |
+| person_cluster_004 | 2 | 0.659 | 0.659 | REVIEW_REQUIRED |
+| person_cluster_005 | 2 | 0.807 | 0.807 | STABLE |
+| person_cluster_006 | 5 | 0.714 | 0.632 | REVIEW_REQUIRED |
+| person_cluster_007 | 2 | 0.666 | 0.666 | REVIEW_REQUIRED |
+| person_cluster_008 | 19 | 0.704 | 0.466 | WEAK |
+| person_cluster_009 | 2 | 0.679 | 0.679 | REVIEW_REQUIRED |
+| person_cluster_010 | 3 | 0.674 | 0.613 | REVIEW_REQUIRED |
+| person_cluster_011 | 2 | 0.717 | 0.717 | STABLE |
+| person_cluster_012 | 3 | 0.686 | 0.656 | REVIEW_REQUIRED |
+| person_cluster_013 | 2 | 0.728 | 0.728 | STABLE |
+| person_cluster_014 | 2 | 0.718 | 0.718 | STABLE |
+| person_cluster_015 | 3 | 0.901 | 0.871 | STABLE |
+| person_cluster_016 | 6 | 0.680 | 0.598 | WEAK |
+| person_cluster_017 | 2 | 0.658 | 0.658 | REVIEW_REQUIRED |
+| person_cluster_018 | 2 | 0.676 | 0.676 | REVIEW_REQUIRED |
+| person_cluster_019 | 3 | 0.697 | 0.659 | REVIEW_REQUIRED |
+| person_cluster_020 | 3 | 0.683 | 0.667 | REVIEW_REQUIRED |
+| person_cluster_021 | 12 | 0.678 | 0.499 | WEAK |
+| person_cluster_022 | 2 | 0.688 | 0.688 | REVIEW_REQUIRED |
+| person_cluster_023 | 2 | 0.655 | 0.655 | REVIEW_REQUIRED |
+| person_cluster_024 | 2 | 0.789 | 0.789 | STABLE |
+| person_cluster_025 | 2 | 0.757 | 0.757 | STABLE |
+| person_cluster_026 | 2 | 0.795 | 0.795 | STABLE |
+| person_cluster_027 | 3 | 0.692 | 0.648 | REVIEW_REQUIRED |
+| person_cluster_028 | 3 | 0.714 | 0.648 | REVIEW_REQUIRED |
+| person_cluster_029 | 2 | 0.664 | 0.664 | REVIEW_REQUIRED |
+| person_cluster_030 | 2 | 0.670 | 0.670 | REVIEW_REQUIRED |
+| person_cluster_031 | 3 | 0.663 | 0.635 | REVIEW_REQUIRED |
+| person_cluster_032 | 2 | 0.791 | 0.791 | STABLE |
+| person_cluster_033 | 3 | 0.733 | 0.674 | REVIEW_REQUIRED |
+| person_cluster_034 | 2 | 0.712 | 0.712 | STABLE |
+| person_cluster_035 | 2 | 0.664 | 0.664 | REVIEW_REQUIRED |
+| person_cluster_036 | 2 | 0.739 | 0.739 | STABLE |
+| person_cluster_037 | 2 | 0.660 | 0.660 | REVIEW_REQUIRED |
+| person_cluster_038 | 2 | 0.697 | 0.697 | REVIEW_REQUIRED |
+| person_cluster_039 | 2 | 0.653 | 0.653 | REVIEW_REQUIRED |
+| person_cluster_040 | 2 | 0.831 | 0.831 | STABLE |
+| person_cluster_041 | 2 | 0.656 | 0.656 | REVIEW_REQUIRED |
+| person_cluster_042 | 2 | 0.766 | 0.766 | STABLE |
+| person_cluster_043 | 2 | 0.671 | 0.671 | REVIEW_REQUIRED |
+| person_cluster_044 | 2 | 0.701 | 0.701 | STABLE |
+| person_cluster_045 | 2 | 0.652 | 0.652 | REVIEW_REQUIRED |
+| person_cluster_046 | 2 | 0.771 | 0.771 | STABLE |
+| person_cluster_047 | 2 | 0.694 | 0.694 | REVIEW_REQUIRED |

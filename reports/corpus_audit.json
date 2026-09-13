@@ -1,0 +1,18 @@
+{
+  "total_files": 388,
+  "file_formats": {
+    ".txt": 388
+  },
+  "file_naming_patterns": {
+    "11_char_youtube_id": 388
+  },
+  "total_segments": 2560,
+  "min_segments_per_video": 1,
+  "max_segments_per_video": 110,
+  "avg_segments_per_video": 6.597938144329897,
+  "unique_raw_speaker_labels": 179,
+  "unknown_segments": 1124,
+  "empty_text": 0,
+  "malformed_files": 0,
+  "encoding_problems": 0
+}

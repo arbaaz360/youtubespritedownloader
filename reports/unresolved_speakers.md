@@ -1,0 +1,231 @@
+# Unresolved Speakers (Singletons)
+
+Total: 227
+
+- `f2149c20eb5d1137` (Video: `1bYCz3yfF30`) - Reason: Missing embedding (no usable audio)
+- `d3f04ec04f50f1c5` (Video: `1bYCz3yfF30`) - Reason: Missing embedding (no usable audio)
+- `57de3e7c070558b9` (Video: `1t1nGjVMZLQ`) - Reason: Missing embedding (no usable audio)
+- `24fc74c6d7744b96` (Video: `1xAEM5vyCh4`) - Reason: Missing embedding (no usable audio)
+- `5dd9e15fd571df59` (Video: `7KFUX4iNSxw`) - Reason: Missing embedding (no usable audio)
+- `dee7a18958792019` (Video: `aOXDg9ugSpA`) - Reason: Missing embedding (no usable audio)
+- `c7aca45125eae926` (Video: `b9babQVdv7I`) - Reason: Missing embedding (no usable audio)
+- `3029a364d8275ddd` (Video: `eiDypGXiy8c`) - Reason: Missing embedding (no usable audio)
+- `6b745b0b22d7bb92` (Video: `EQ9cVFhBzDY`) - Reason: Missing embedding (no usable audio)
+- `12a57b0e81ada450` (Video: `fM8e3h7IVSE`) - Reason: Missing embedding (no usable audio)
+- `4956a14920ce8abf` (Video: `FtzeHuJqLbQ`) - Reason: Missing embedding (no usable audio)
+- `5f80062d565a5c7d` (Video: `hGQbD4xN4Dc`) - Reason: Missing embedding (no usable audio)
+- `9233c8159d457691` (Video: `holLzzP4aoY`) - Reason: Missing embedding (no usable audio)
+- `c77733a8321bdde0` (Video: `Lk_B2RX-20A`) - Reason: Missing embedding (no usable audio)
+- `0705707c7cae7bb8` (Video: `LOGc0gWiNoI`) - Reason: Missing embedding (no usable audio)
+- `644b6da26d2d4d96` (Video: `MfTbI4pUczc`) - Reason: Missing embedding (no usable audio)
+- `c600773286f153fc` (Video: `MzExXz0YQ18`) - Reason: Missing embedding (no usable audio)
+- `062f744220a5d6e8` (Video: `NmYasyOKefA`) - Reason: Missing embedding (no usable audio)
+- `18bb31c541c5e2fe` (Video: `nWDg8JpSXLQ`) - Reason: Missing embedding (no usable audio)
+- `1b7d459f2d931ebe` (Video: `PnQRXK4fjl8`) - Reason: Missing embedding (no usable audio)
+- `80351791fb5b845f` (Video: `SppQxHtXFIc`) - Reason: Missing embedding (no usable audio)
+- `a09d316c13ce504c` (Video: `TCLem7E-A04`) - Reason: Missing embedding (no usable audio)
+- `05669f2147b714ea` (Video: `teg5aqvAfBo`) - Reason: Missing embedding (no usable audio)
+- `2c28fccfbf6af6bb` (Video: `uEws6ypK4ZY`) - Reason: Missing embedding (no usable audio)
+- `79f876b201e2683b` (Video: `uEws6ypK4ZY`) - Reason: Missing embedding (no usable audio)
+- `4a6a3acc5451f0e8` (Video: `uv0kzb3sYs8`) - Reason: Missing embedding (no usable audio)
+- `cb6fafc306c2097f` (Video: `UZLxwjpXxLY`) - Reason: Missing embedding (no usable audio)
+- `be822835406061b1` (Video: `WCDbsKrF6pQ`) - Reason: Missing embedding (no usable audio)
+- `2842bba68ac28447` (Video: `WCDbsKrF6pQ`) - Reason: Missing embedding (no usable audio)
+- `da7d7baf32b6c813` (Video: `WCDbsKrF6pQ`) - Reason: Missing embedding (no usable audio)
+- `64e5757145ef6728` (Video: `WCDbsKrF6pQ`) - Reason: Missing embedding (no usable audio)
+- `e06d7e8ffe361069` (Video: `Y8EiLnvo0k8`) - Reason: Missing embedding (no usable audio)
+- `b3814c7c2d248f3d` (Video: `Y8EiLnvo0k8`) - Reason: Missing embedding (no usable audio)
+- `e6479ef5b2f4459c` (Video: `YkR3d9_Nb1k`) - Reason: Missing embedding (no usable audio)
+- `108f53b9dcb8a7ea` (Video: `ZH19XrwkUlI`) - Reason: Missing embedding (no usable audio)
+- `a0f9d4c6b6cbc651` (Video: `-FRAMBDqNgQ`) - Reason: No acoustic peers found
+- `1e927771ce7e80c7` (Video: `-FRAMBDqNgQ`) - Reason: No acoustic peers found
+- `184d88868082444d` (Video: `-Vt8XGIpUXM`) - Reason: No acoustic peers found
+- `6b0a01fbf1ee5f92` (Video: `-_CK6sCSD9U`) - Reason: No acoustic peers found
+- `10690c3ecbdbf72b` (Video: `1bYCz3yfF30`) - Reason: No acoustic peers found
+- `fb6118b081c679cc` (Video: `1bYCz3yfF30`) - Reason: No acoustic peers found
+- `63d40217d542a9b1` (Video: `1EtkNluPjn0`) - Reason: No acoustic peers found
+- `5f033452f7dc253f` (Video: `1lOrYl97rso`) - Reason: No acoustic peers found
+- `61fecc4470e038e9` (Video: `3bz-akVQ23g`) - Reason: No acoustic peers found
+- `75916b863e19b9be` (Video: `3bz-akVQ23g`) - Reason: No acoustic peers found
+- `74780e481efab95c` (Video: `3hFIeyxdLc4`) - Reason: No acoustic peers found
+- `7d84ed83f467c529` (Video: `3LygmcEcREM`) - Reason: No acoustic peers found
+- `c4ddb404faa3cbb0` (Video: `3LygmcEcREM`) - Reason: No acoustic peers found
+- `db3003e5f3827e93` (Video: `3LygmcEcREM`) - Reason: No acoustic peers found
+- `570d09a1968b1a08` (Video: `3y1jdUm4oac`) - Reason: No acoustic peers found
+- `650f3e06a18a834b` (Video: `3y1jdUm4oac`) - Reason: No acoustic peers found
+- `99d6b74591187769` (Video: `3y1jdUm4oac`) - Reason: No acoustic peers found
+- `0edcce7dc9bae428` (Video: `3y1jdUm4oac`) - Reason: No acoustic peers found
+- `4ab64cccb9c7ddb6` (Video: `4MjHsWFk5P8`) - Reason: No acoustic peers found
+- `2c5c22118d21b99c` (Video: `4QRKCIVyq_0`) - Reason: No acoustic peers found
+- `4c452a98a4a62d99` (Video: `4QRKCIVyq_0`) - Reason: No acoustic peers found
+- `cf0baeeb33a213f2` (Video: `4QRKCIVyq_0`) - Reason: No acoustic peers found
+- `2b641f73eda07ee7` (Video: `4ufPcJnGf-o`) - Reason: No acoustic peers found
+- `578a2a18140b91d0` (Video: `4v_V5rnluRI`) - Reason: No acoustic peers found
+- `4b93e65eef0c85b6` (Video: `4v_V5rnluRI`) - Reason: No acoustic peers found
+- `cc79f69fda48a546` (Video: `4yRP1TrcEik`) - Reason: No acoustic peers found
+- `6b903d074c17c232` (Video: `4yRP1TrcEik`) - Reason: No acoustic peers found
+- `88831b71b664d858` (Video: `5cX1LNdlPHo`) - Reason: No acoustic peers found
+- `b4b343d91bb48e6c` (Video: `6-BSR8kkyU0`) - Reason: No acoustic peers found
+- `f1cf9a5bbc5a6d3b` (Video: `6IqIGYkWp1I`) - Reason: No acoustic peers found
+- `1fcb683376e1505f` (Video: `6m94o6KL61k`) - Reason: No acoustic peers found
+- `a15fb0495bba0042` (Video: `6m94o6KL61k`) - Reason: No acoustic peers found
+- `d518c199ab86a9b6` (Video: `6m94o6KL61k`) - Reason: No acoustic peers found
+- `0e9afc8a31d2a0b7` (Video: `7ehq_UShPkg`) - Reason: No acoustic peers found
+- `61052c75bdd953af` (Video: `7twnEn3PXwc`) - Reason: No acoustic peers found
+- `040155687ad2bd10` (Video: `8mONGov4QsI`) - Reason: No acoustic peers found
+- `a7c0e2337a9d2989` (Video: `8QPzxT7QxpI`) - Reason: No acoustic peers found
+- `0a1a9bb4ffcf9b70` (Video: `8QPzxT7QxpI`) - Reason: No acoustic peers found
+- `9b9de7b56010aaf2` (Video: `8QPzxT7QxpI`) - Reason: No acoustic peers found
+- `adb905e957022235` (Video: `9P_9C8vvxE0`) - Reason: No acoustic peers found
+- `f0d7a49a29cb7262` (Video: `9suCgRUd3pE`) - Reason: No acoustic peers found
+- `53f5c0e415c12a46` (Video: `AanvfDAN0JA`) - Reason: No acoustic peers found
+- `bbd431e8816db786` (Video: `AanvfDAN0JA`) - Reason: No acoustic peers found
+- `078920dbb8123197` (Video: `AcpnCkYbRWQ`) - Reason: No acoustic peers found
+- `a0fd61624e68daf0` (Video: `AHSzwGl-wEo`) - Reason: No acoustic peers found
+- `30da141f7e2cf2a5` (Video: `aOXDg9ugSpA`) - Reason: No acoustic peers found
+- `3bb7de9918cffd5e` (Video: `B2LAQ4NHgwo`) - Reason: No acoustic peers found
+- `5b86e0b3b0eae2be` (Video: `b9babQVdv7I`) - Reason: No acoustic peers found
+- `3088c8553f1ab1a7` (Video: `BaWwgD3Lyq8`) - Reason: No acoustic peers found
+- `d8b71a017c6a898e` (Video: `BFB4TO9n1q4`) - Reason: No acoustic peers found
+- `984945ae81e95d1c` (Video: `BLFS3fNl0_8`) - Reason: No acoustic peers found
+- `1282772cd74afd66` (Video: `blPSE_1nx8s`) - Reason: No acoustic peers found
+- `9cd78b7b81aae4b4` (Video: `bVgUS9WzCPs`) - Reason: No acoustic peers found
+- `f64a1871076ffa8f` (Video: `C1Lw65uPBr8`) - Reason: No acoustic peers found
+- `eac88bfb90b7af2d` (Video: `cC5Dj5l_Hao`) - Reason: No acoustic peers found
+- `d56be6105ccc32b3` (Video: `cIg47d5017M`) - Reason: No acoustic peers found
+- `9231d3b148668a44` (Video: `cKgaRtqW8k8`) - Reason: No acoustic peers found
+- `4c5066c7d97b1f01` (Video: `CRGEyWcaV0w`) - Reason: No acoustic peers found
+- `606ab5bf3977a9d1` (Video: `d0T2H2qFBbM`) - Reason: No acoustic peers found
+- `2b327f8dfbfbc636` (Video: `d0T2H2qFBbM`) - Reason: No acoustic peers found
+- `2164f75390052730` (Video: `dvH-CJAFxYs`) - Reason: No acoustic peers found
+- `95a6e7787b8c3d24` (Video: `eAJuvdFmiyE`) - Reason: No acoustic peers found
+- `fefaf1dc47788512` (Video: `eHS-_LfVczM`) - Reason: No acoustic peers found
+- `0719ae2ff621077e` (Video: `eHS-_LfVczM`) - Reason: No acoustic peers found
+- `9a07fd7969e0208d` (Video: `eHS-_LfVczM`) - Reason: No acoustic peers found
+- `85cdce3e67dd088c` (Video: `eiDypGXiy8c`) - Reason: No acoustic peers found
+- `3e385dcc23fb6c97` (Video: `EQ9cVFhBzDY`) - Reason: No acoustic peers found
+- `d19eae1e2da9c070` (Video: `EtXSG-K25YI`) - Reason: No acoustic peers found
+- `0943e1370092d287` (Video: `EtXSG-K25YI`) - Reason: No acoustic peers found
+- `3847e8c638e0d2c7` (Video: `F9EA55N8xWQ`) - Reason: No acoustic peers found
+- `2e38f99c131538f4` (Video: `FJVgxhXxxAE`) - Reason: No acoustic peers found
+- `ae418cf0b6336e42` (Video: `FJVgxhXxxAE`) - Reason: No acoustic peers found
+- `af19b659c456419b` (Video: `fM8e3h7IVSE`) - Reason: No acoustic peers found
+- `a54f89835842170d` (Video: `fM8e3h7IVSE`) - Reason: No acoustic peers found
+- `f879a0cc3bb4fbea` (Video: `fsFemLOVY4Q`) - Reason: No acoustic peers found
+- `aeb673cd1ba7d87e` (Video: `fwrmjpCoeTE`) - Reason: No acoustic peers found
+- `d2701fd00a501d8e` (Video: `G1i8Ysr-oJ0`) - Reason: No acoustic peers found
+- `76d3e75362fa4015` (Video: `G4UYRkyLLEI`) - Reason: No acoustic peers found
+- `178328ff5b6d059c` (Video: `gdnMpvRyvCc`) - Reason: No acoustic peers found
+- `6618f7c2ee435987` (Video: `gdnMpvRyvCc`) - Reason: No acoustic peers found
+- `c5156dc5588a17b5` (Video: `gfltrUl6dpM`) - Reason: No acoustic peers found
+- `aa8696119b288ffb` (Video: `gfltrUl6dpM`) - Reason: No acoustic peers found
+- `07ba2969292be30b` (Video: `GImq-pzRqQs`) - Reason: No acoustic peers found
+- `3b37486f6c6c5433` (Video: `GImq-pzRqQs`) - Reason: No acoustic peers found
+- `6274a7bcfcdfffeb` (Video: `GImq-pzRqQs`) - Reason: No acoustic peers found
+- `87bcd0dbd89275fd` (Video: `GImq-pzRqQs`) - Reason: No acoustic peers found
+- `9f799805310f379b` (Video: `GVD-yMBfUEI`) - Reason: No acoustic peers found
+- `e5b02e49850ff30a` (Video: `hGvm9Nx9gSE`) - Reason: No acoustic peers found
+- `82872b2a4b63c77c` (Video: `hGvm9Nx9gSE`) - Reason: No acoustic peers found
+- `b2289bdf66aae315` (Video: `hM7CNTqL_s0`) - Reason: No acoustic peers found
+- `2b948a6b02c77ce0` (Video: `I--6I4_FgSc`) - Reason: No acoustic peers found
+- `2658f61b508d685d` (Video: `iHL5rIr5Klg`) - Reason: No acoustic peers found
+- `5cf35d56d94d1b87` (Video: `Io_z_9jKbSE`) - Reason: No acoustic peers found
+- `3c4e2cdaa41a4214` (Video: `Io_z_9jKbSE`) - Reason: No acoustic peers found
+- `7601c05c9026bd13` (Video: `Io_z_9jKbSE`) - Reason: No acoustic peers found
+- `63ab053b06ff8dc0` (Video: `j1Z8rzFZgTw`) - Reason: No acoustic peers found
+- `78e0f77bdfc14501` (Video: `JoKz31Sm1JU`) - Reason: No acoustic peers found
+- `a306e2fbca1cf135` (Video: `JpMOM3vxxzs`) - Reason: No acoustic peers found
+- `04cbc6460117fd68` (Video: `JpMOM3vxxzs`) - Reason: No acoustic peers found
+- `7ed69f0cabc4f912` (Video: `JpMOM3vxxzs`) - Reason: No acoustic peers found
+- `1acf019b97f99d47` (Video: `JpMOM3vxxzs`) - Reason: No acoustic peers found
+- `7870cbd2905784fe` (Video: `KImlNRXw4H0`) - Reason: No acoustic peers found
+- `fb4d242b1773d60a` (Video: `KImlNRXw4H0`) - Reason: No acoustic peers found
+- `1acd898dfb04fe60` (Video: `KRAd2XlYyJ0`) - Reason: No acoustic peers found
+- `730ddea7f183456a` (Video: `KRAd2XlYyJ0`) - Reason: No acoustic peers found
+- `fcd9df0a14edd132` (Video: `KuV4piNGOGM`) - Reason: No acoustic peers found
+- `d25a787ba1fbc257` (Video: `kwEEoqwrqyo`) - Reason: No acoustic peers found
+- `653dbc325a725181` (Video: `L8U6WDZrg9U`) - Reason: No acoustic peers found
+- `d79eda573628e70a` (Video: `Lk_B2RX-20A`) - Reason: No acoustic peers found
+- `526e37287101da42` (Video: `Lk_B2RX-20A`) - Reason: No acoustic peers found
+- `5e26c6f9aa632a7d` (Video: `LOGc0gWiNoI`) - Reason: No acoustic peers found
+- `5f41bf98c4ee56a8` (Video: `mOQ7_rkD5XQ`) - Reason: No acoustic peers found
+- `a3d322eb49bd32f3` (Video: `mTUZNtHQWFI`) - Reason: No acoustic peers found
+- `eec3c0473b0f7f3e` (Video: `mTUZNtHQWFI`) - Reason: No acoustic peers found
+- `b871e180455c0510` (Video: `MzExXz0YQ18`) - Reason: No acoustic peers found
+- `af0f10f9e732dfe5` (Video: `MzExXz0YQ18`) - Reason: No acoustic peers found
+- `67a6d7c6f8a4cd91` (Video: `MzExXz0YQ18`) - Reason: No acoustic peers found
+- `1e4c971fe7eed7cc` (Video: `Mz_VM2ohtH0`) - Reason: No acoustic peers found
+- `957468eecd4eaa5c` (Video: `M_jVGbanxD8`) - Reason: No acoustic peers found
+- `03d31bd32f2c4cb7` (Video: `n4Bpy1VWWx0`) - Reason: No acoustic peers found
+- `19ab7f2b5d1526d1` (Video: `NmYasyOKefA`) - Reason: No acoustic peers found
+- `7a3afd61a7b2194e` (Video: `nogYbtcnzpA`) - Reason: No acoustic peers found
+- `de4bb1c5b716310a` (Video: `o0k7-Orx734`) - Reason: No acoustic peers found
+- `a1b3410657e6c259` (Video: `OhaDEyUOBkU`) - Reason: No acoustic peers found
+- `a2cbee80449ab0f3` (Video: `OhaDEyUOBkU`) - Reason: No acoustic peers found
+- `4a75d1321789c4ab` (Video: `OL1JHn7WpZg`) - Reason: No acoustic peers found
+- `45821f5f8cee5ebe` (Video: `PIgYMAu9PCY`) - Reason: No acoustic peers found
+- `b0a4def18584c55b` (Video: `PIgYMAu9PCY`) - Reason: No acoustic peers found
+- `5dfe5cea60ca5005` (Video: `PIgYMAu9PCY`) - Reason: No acoustic peers found
+- `abc32f6f7d4a1300` (Video: `PIgYMAu9PCY`) - Reason: No acoustic peers found
+- `79189bd3f10de7c5` (Video: `Pj5-FtpRSv4`) - Reason: No acoustic peers found
+- `44be158e72bc3380` (Video: `Pj5-FtpRSv4`) - Reason: No acoustic peers found
+- `dadcb55356322adf` (Video: `PnQRXK4fjl8`) - Reason: No acoustic peers found
+- `625fab6ad0c94ea9` (Video: `PnQRXK4fjl8`) - Reason: No acoustic peers found
+- `5251bd989bfc7a1c` (Video: `PP3TfZ4gSSM`) - Reason: No acoustic peers found
+- `5271e6b3f124e2f4` (Video: `q44KHhhOshM`) - Reason: No acoustic peers found
+- `5adf9032dbe527ac` (Video: `R2R7RZJGBTI`) - Reason: No acoustic peers found
+- `f304200ea578e7bb` (Video: `R2R7RZJGBTI`) - Reason: No acoustic peers found
+- `aedf6162291c8cd6` (Video: `R2R7RZJGBTI`) - Reason: No acoustic peers found
+- `146b8dbd8759023a` (Video: `R5sdxlV5HNc`) - Reason: No acoustic peers found
+- `c360eeef83b7d312` (Video: `RjcAISdFL_4`) - Reason: No acoustic peers found
+- `04c983abdfc348d0` (Video: `RKeQzoZ1Eyo`) - Reason: No acoustic peers found
+- `5d10e973e63082d5` (Video: `RuwcOpv7IYQ`) - Reason: No acoustic peers found
+- `6f1794c660b4af0f` (Video: `RuwcOpv7IYQ`) - Reason: No acoustic peers found
+- `aa77ef0adc01d82a` (Video: `RuwcOpv7IYQ`) - Reason: No acoustic peers found
+- `5c31c4e9e9c0cde2` (Video: `RyRsrbUUCKg`) - Reason: No acoustic peers found
+- `606c8a2c94a2114e` (Video: `RyRsrbUUCKg`) - Reason: No acoustic peers found
+- `d09fe999d8f93cd3` (Video: `RyRsrbUUCKg`) - Reason: No acoustic peers found
+- `545cf176b4dfbc53` (Video: `RyRsrbUUCKg`) - Reason: No acoustic peers found
+- `1e5374dc32b88eb5` (Video: `SDRLWX9Zy4o`) - Reason: No acoustic peers found
+- `4565605e214c4611` (Video: `Soxs7vATDVc`) - Reason: No acoustic peers found
+- `ab568d715ce0640d` (Video: `SrCFsGHW3Cs`) - Reason: No acoustic peers found
+- `0cdecf416a6976bd` (Video: `sTNAxo51S7o`) - Reason: No acoustic peers found
+- `a451b5395260e1f0` (Video: `szgxBebwre0`) - Reason: No acoustic peers found
+- `356d37c329ee8d74` (Video: `szgxBebwre0`) - Reason: No acoustic peers found
+- `7975acb5901682af` (Video: `t04xMrHZpV8`) - Reason: No acoustic peers found
+- `2963b61028377317` (Video: `TCLem7E-A04`) - Reason: No acoustic peers found
+- `2df80f7eb3cbe59f` (Video: `TDApehwFvIE`) - Reason: No acoustic peers found
+- `8cb4239ba86469d9` (Video: `TDApehwFvIE`) - Reason: No acoustic peers found
+- `9f126cb7210b9efd` (Video: `TDApehwFvIE`) - Reason: No acoustic peers found
+- `d8d07d2818de293d` (Video: `TJ6Loth4jPk`) - Reason: No acoustic peers found
+- `a0ed46a895d3a494` (Video: `tjwTakJSiek`) - Reason: No acoustic peers found
+- `4949fcfe2b7c46be` (Video: `TxWzaL6PDI0`) - Reason: No acoustic peers found
+- `fb108da5a7d6a1d8` (Video: `UA-gnTlakc8`) - Reason: No acoustic peers found
+- `9d85075cdab40938` (Video: `ucWSA2nomhw`) - Reason: No acoustic peers found
+- `db5c97f8790dd702` (Video: `ucWSA2nomhw`) - Reason: No acoustic peers found
+- `983d885adfad44b2` (Video: `UZLxwjpXxLY`) - Reason: No acoustic peers found
+- `897f32935cd453df` (Video: `vablpL2Y_w8`) - Reason: No acoustic peers found
+- `08c49a1f29ed0fea` (Video: `Vo_5oNcwvvE`) - Reason: No acoustic peers found
+- `11c1d5f97889ba78` (Video: `Vo_5oNcwvvE`) - Reason: No acoustic peers found
+- `19b4b217ed59ae95` (Video: `Vo_5oNcwvvE`) - Reason: No acoustic peers found
+- `ca75a4eac190ac6f` (Video: `WGcdIqWbP9g`) - Reason: No acoustic peers found
+- `9bded6cccf5da109` (Video: `WIbJv8Z7aBs`) - Reason: No acoustic peers found
+- `28f68e77afba50f4` (Video: `wSV9YhQqECU`) - Reason: No acoustic peers found
+- `19d7d0bef808ca61` (Video: `wtL1JjPNOFE`) - Reason: No acoustic peers found
+- `96452358e9d18c6f` (Video: `y3jOU8NSSIc`) - Reason: No acoustic peers found
+- `e4149cfea3ea36d6` (Video: `y3jOU8NSSIc`) - Reason: No acoustic peers found
+- `59a1997e28d9426f` (Video: `y50R_8BMQw4`) - Reason: No acoustic peers found
+- `4a409e98daa73df5` (Video: `Yf8ljcISFJQ`) - Reason: No acoustic peers found
+- `32072218d6580608` (Video: `YgZlITO-tYs`) - Reason: No acoustic peers found
+- `a3298bf3f232ac2c` (Video: `yjDKwU25nkc`) - Reason: No acoustic peers found
+- `6048cd2a6d48af0e` (Video: `yjDKwU25nkc`) - Reason: No acoustic peers found
+- `c35bc468d8f32104` (Video: `yjDKwU25nkc`) - Reason: No acoustic peers found
+- `c7a09db3b8cddcb1` (Video: `yjDKwU25nkc`) - Reason: No acoustic peers found
+- `4439a3ae3f933bfd` (Video: `YkR3d9_Nb1k`) - Reason: No acoustic peers found
+- `75cd16492047a972` (Video: `YkR3d9_Nb1k`) - Reason: No acoustic peers found
+- `adb3251683b7a77e` (Video: `YkR3d9_Nb1k`) - Reason: No acoustic peers found
+- `98c54ba74a77c233` (Video: `Z9im3-0YIu8`) - Reason: No acoustic peers found
+- `1ec3e8064a86682b` (Video: `Z9im3-0YIu8`) - Reason: No acoustic peers found
+- `a040e92af1a7e0d7` (Video: `ZflsX5MtEEU`) - Reason: No acoustic peers found
+- `3aa8d18d684134b0` (Video: `ZqpYdRbp9mw`) - Reason: No acoustic peers found
+- `fed72feed20d9cc7` (Video: `_2gDIIkZ3N8`) - Reason: No acoustic peers found

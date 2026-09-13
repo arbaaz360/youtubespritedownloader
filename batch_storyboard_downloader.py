@@ -424,6 +424,7 @@ def _download_video_storyboard(
         "source_url": url,
         "video_id": video_id,
         "title": title,
+        "upload_date": str(info.get("upload_date") or ""),
         "storyboard_format_id": str(storyboard.get("format_id") or "storyboard"),
         "sheet_count": saved,
         "tile_width": tile_width,

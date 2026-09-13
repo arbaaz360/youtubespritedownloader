@@ -23,6 +23,13 @@ from channel_exporter import (
     ChannelExportResult,
     export_channel_links,
 )
+from video_downloader import (
+    QUALITY_CHOICES,
+    QUALITY_LABELS,
+    VideoDownloadCancelled,
+    VideoDownloadResult,
+    download_videos,
+)
 from storyboard_downloader import (
     DownloadCancelled,
     DownloadResult,
@@ -126,8 +133,13 @@ class TimelineThumbnailApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         self.root.title(APP_NAME)
-        self.root.minsize(680, 760)
-        self.root.geometry("760x860")
+        # Over RDP (e.g. Windows App on a Mac) the usable height is often far
+        # less than a local monitor, and a tall minsize meant the window could
+        # not shrink -- the action buttons fell off the bottom with no way to
+        # reach them. Keep the floor low and fit the initial size to the screen.
+        self.root.minsize(660, 420)
+        usable = max(420, self.root.winfo_screenheight() - 120)
+        self.root.geometry(f"760x{min(880, usable)}")
 
         self.mode_var = tk.StringVar(value="video")
         self.url_var = tk.StringVar()
@@ -151,6 +163,10 @@ class TimelineThumbnailApp:
         self.pipe_fetch_var = tk.BooleanVar(value=True)
         self.pipe_download_var = tk.BooleanVar(value=True)
         self.pipe_detect_var = tk.BooleanVar(value=True)
+
+        # KB vars
+        self.kb_init_var = tk.BooleanVar(value=True)
+        self.kb_limit_var = tk.IntVar(value=3)
 
         self._events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._cancel_event = threading.Event()
@@ -180,8 +196,14 @@ class TimelineThumbnailApp:
     # regularisation measured +0.044 AP leave-one-video-out, the extra data
     # measured neutral. v1 is kept only for comparison -- it was fitted on
     # 16 positives and fires on ~0.1% of frames.
+    # v4 adds 472 reviewed crops from 20 videos of one YouTube channel (13
+    # positives). Bootstrapped over videos it measured +0.069 AP on that
+    # channel's content and +0.012 [-0.014, +0.037] on the original 12 -- i.e.
+    # a domain-local gain, not a general one. v3 stays listed because nothing
+    # showed v4 beating it outside the harvested domain.
     AVAILABLE_HEADS = (
         ("v3 - all 12 videos, C=0.01", "models/cleavage_head_v3.json"),
+        ("v4 - v3 + 20 YouTube-channel videos", "models/cleavage_head_v4.json"),
         ("v2 - 4 videos, C=0.1", "models/cleavage_head_v2.json"),
         ("v1 - original (16 positives)", "models/cleavage_head.json"),
     )
@@ -191,8 +213,30 @@ class TimelineThumbnailApp:
         self.head_var = tk.StringVar()
         self.native_var = tk.BooleanVar(value=True)
         self.top_scenes_var = tk.IntVar(value=60)
-        outer = ttk.Frame(self.root, padding=24)
-        outer.pack(fill="both", expand=True)
+        self.dl_quality_var = tk.StringVar(value=QUALITY_LABELS['highest'])
+        self.dl_limit_var = tk.IntVar(value=0)
+        self.dl_resume_var = tk.BooleanVar(value=True)
+        self.dl_workers_var = tk.IntVar(value=12)
+        # Buttons are packed to the bottom of the *window*, before the scroller
+        # claims the remaining space, so they stay on screen at any height.
+        self.action_bar = ttk.Frame(self.root, padding=(24, 10))
+        self.action_bar.pack(side="bottom", fill="x")
+
+        canvas = tk.Canvas(self.root, highlightthickness=0)
+        vbar = ttk.Scrollbar(self.root, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=vbar.set)
+        vbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+        outer = ttk.Frame(canvas, padding=24)
+        window = canvas.create_window((0, 0), window=outer, anchor="nw")
+        outer.bind("<Configure>",
+                   lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(window, width=e.width))
+
+        def _wheel(event):
+            canvas.yview_scroll(-1 * (event.delta // 120), "units")
+        canvas.bind_all("<MouseWheel>", _wheel)
         outer.columnconfigure(0, weight=1)
         outer.rowconfigure(10, weight=1, minsize=220)
 
@@ -224,6 +268,14 @@ class TimelineThumbnailApp:
             command=self._on_mode_changed,
         )
         self.channel_mode_button.grid(row=0, column=1)
+        self.transcript_video_mode_button = ttk.Radiobutton(
+            mode_row,
+            text="Single video transcripts",
+            value="transcript_video",
+            variable=self.mode_var,
+            command=self._on_mode_changed,
+        )
+        self.transcript_video_mode_button.grid(row=0, column=2, sticky="w", padx=(18, 0))
         self.batch_mode_button = ttk.Radiobutton(
             mode_row,
             text="Sprite sheets from exported list",
@@ -240,6 +292,22 @@ class TimelineThumbnailApp:
             command=self._on_mode_changed,
         )
         self.pipeline_mode_button.grid(row=1, column=1, sticky="w", pady=(7, 0))
+        self.kb_mode_button = ttk.Radiobutton(
+            mode_row,
+            text="Knowledge Base Extraction",
+            value="kb",
+            variable=self.mode_var,
+            command=self._on_mode_changed,
+        )
+        self.kb_mode_button.grid(row=1, column=2, sticky="w", pady=(7, 0), padx=(18, 0))
+        self.kb_query_mode_button = ttk.Radiobutton(
+            mode_row,
+            text="Query Knowledge Base",
+            value="kb_query",
+            variable=self.mode_var,
+            command=self._on_mode_changed,
+        )
+        self.kb_query_mode_button.grid(row=2, column=2, sticky="w", pady=(7, 0), padx=(18, 0))
         self.local_mode_button = ttk.Radiobutton(
             mode_row,
             text="Local Video Detection",
@@ -248,6 +316,22 @@ class TimelineThumbnailApp:
             command=self._on_mode_changed,
         )
         self.local_mode_button.grid(row=2, column=0, sticky="w", pady=(7, 0))
+        self.download_mode_button = ttk.Radiobutton(
+            mode_row,
+            text="Download channel / playlist videos",
+            value="download",
+            variable=self.mode_var,
+            command=self._on_mode_changed,
+        )
+        self.download_mode_button.grid(row=2, column=1, sticky="w", pady=(7, 0))
+        self.transcript_batch_mode_button = ttk.Radiobutton(
+            mode_row,
+            text="Transcript batch from exported list",
+            value="transcript_batch",
+            variable=self.mode_var,
+            command=self._on_mode_changed,
+        )
+        self.transcript_batch_mode_button.grid(row=3, column=0, sticky="w", pady=(7, 0))
 
         ttk.Label(outer, textvariable=self.url_label_var).grid(row=4, column=0, sticky="w")
         input_row = ttk.Frame(outer)
@@ -337,6 +421,47 @@ class TimelineThumbnailApp:
         )
         self.pipe_detect_check.grid(row=2, column=0, sticky="w", pady=(4, 0))
 
+        self.download_options = ttk.Frame(outer)
+        self.download_options.grid(row=9, column=0, sticky="w", pady=(0, 18))
+        ttk.Label(self.download_options, text="Quality:").grid(row=0, column=0, sticky="w")
+        self.quality_combo = ttk.Combobox(
+            self.download_options, textvariable=self.dl_quality_var, state="readonly",
+            width=22, values=[QUALITY_LABELS[q] for q in QUALITY_CHOICES],
+        )
+        self.quality_combo.grid(row=0, column=1, sticky="w", padx=(8, 0))
+        ttk.Label(
+            self.download_options,
+            text="Picked per video by rank, not by pixel height — if a video offers "
+                 "fewer streams than asked for, the nearest available is used.",
+            style="Subtitle.TLabel", wraplength=520, justify="left",
+        ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(2, 0))
+        ttk.Label(self.download_options, text="Stop after N videos:").grid(
+            row=2, column=0, sticky="w", pady=(8, 0))
+        self.dl_limit_spin = ttk.Spinbox(
+            self.download_options, from_=0, to=10000, increment=10,
+            textvariable=self.dl_limit_var, width=7)
+        self.dl_limit_spin.grid(row=2, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
+        ttk.Label(self.download_options, text="0 = no limit", style="Subtitle.TLabel").grid(
+            row=2, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
+        ttk.Label(self.download_options, text="Parallel downloads:").grid(
+            row=3, column=0, sticky="w", pady=(8, 0))
+        self.dl_workers_spin = ttk.Spinbox(
+            self.download_options, from_=1, to=16, increment=1,
+            textvariable=self.dl_workers_var, width=7, state="readonly")
+        self.dl_workers_spin.grid(row=3, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
+        ttk.Label(
+            self.download_options,
+            text="Measured on one IP, no failures at any setting: 8 workers 27 MB/s, 12 workers 59 MB/s, 16 workers 58 MB/s. 12 saturates the link — more "
+                 "connections buy nothing and only add load. No VPN needed.",
+            style="Subtitle.TLabel", wraplength=520, justify="left",
+        ).grid(row=4, column=0, columnspan=3, sticky="w", pady=(2, 0))
+
+        self.dl_resume_check = ttk.Checkbutton(
+            self.download_options,
+            text="Resume: skip videos already downloaded to this folder",
+            variable=self.dl_resume_var)
+        self.dl_resume_check.grid(row=5, column=0, columnspan=3, sticky="w", pady=(8, 0))
+
         self.local_options = ttk.Frame(outer)
         self.local_options.grid(row=9, column=0, sticky="w", pady=(0, 18))
         ttk.Label(
@@ -412,6 +537,21 @@ class TimelineThumbnailApp:
 
         self._on_llm_toggled()
 
+        self.kb_options = ttk.Frame(outer)
+        self.kb_options.grid(row=9, column=0, sticky="w", pady=(0, 18))
+        self.kb_init_check = ttk.Checkbutton(
+            self.kb_options,
+            text="Initialize Database & Discover New Videos",
+            variable=self.kb_init_var,
+        )
+        self.kb_init_check.grid(row=0, column=0, columnspan=2, sticky="w")
+        ttk.Label(self.kb_options, text="Stop after N videos (0 = no limit):").grid(
+            row=1, column=0, sticky="w", pady=(8, 0))
+        self.kb_limit_spin = ttk.Spinbox(
+            self.kb_options, from_=0, to=10000, increment=10,
+            textvariable=self.kb_limit_var, width=7)
+        self.kb_limit_spin.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
+
         activity = ttk.LabelFrame(outer, text="Activity", padding=12)
         activity.grid(row=10, column=0, sticky="nsew")
         activity.columnconfigure(0, weight=1)
@@ -449,8 +589,7 @@ class TimelineThumbnailApp:
         scrollbar.grid(row=0, column=1, sticky="ns")
         self.log_text.configure(yscrollcommand=scrollbar.set)
 
-        actions = ttk.Frame(outer)
-        actions.grid(row=11, column=0, sticky="ew", pady=(18, 0))
+        actions = self.action_bar
         actions.columnconfigure(0, weight=1)
         self.open_button = ttk.Button(
             actions, text="Open Output Folder", command=self._open_output, state="disabled"
@@ -495,6 +634,8 @@ class TimelineThumbnailApp:
             self.batch_options.grid_remove()
             self.pipeline_options.grid_remove()
             self.local_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid_remove()
             self.include_channel_tabs_check.grid()
             self.list_browse_button.grid_remove()
         elif mode == "batch":
@@ -508,6 +649,23 @@ class TimelineThumbnailApp:
             self.include_channel_tabs_check.grid_remove()
             self.pipeline_options.grid_remove()
             self.local_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid_remove()
+            self.batch_options.grid()
+            self.list_browse_button.grid()
+        elif mode == "transcript_batch":
+            self.subtitle_var.set(
+                "Read an exported video link list and download only English transcripts (.vtt) in parallel."
+            )
+            self.url_label_var.set("Exported video link list")
+            self.example_var.set("Choose video_links.txt or video_links.csv from a channel export")
+            self.primary_button_var.set("Download Transcripts")
+            self.keep_sheets_check.grid_remove()
+            self.include_channel_tabs_check.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid_remove()
             self.batch_options.grid()
             self.list_browse_button.grid()
         elif mode == "pipeline":
@@ -517,9 +675,27 @@ class TimelineThumbnailApp:
             self.include_channel_tabs_check.grid_remove()
             self.batch_options.grid_remove()
             self.local_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid_remove()
             self.pipeline_options.grid()
             self.list_browse_button.configure(text="Choose List…")
             self._on_pipeline_checks_changed()
+        elif mode == "download":
+            self.subtitle_var.set(
+                "Download the actual video files from a channel, playlist or exported link list."
+            )
+            self.url_label_var.set("Channel / playlist URL, or an exported link list")
+            self.example_var.set(f"Example: {CHANNEL_EXAMPLE_URL}  — or choose a video_links.txt")
+            self.primary_button_var.set("Download Videos")
+            self.keep_sheets_check.grid_remove()
+            self.include_channel_tabs_check.grid_remove()
+            self.batch_options.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
+            self.kb_options.grid_remove()
+            self.download_options.grid()
+            self.list_browse_button.configure(text="Choose List…")
+            self.list_browse_button.grid()
         elif mode == "local":
             self.subtitle_var.set("Run AI cleavage detection on local video files (requires Docker).")
             self.url_label_var.set("Local Video Files")
@@ -529,9 +705,70 @@ class TimelineThumbnailApp:
             self.include_channel_tabs_check.grid_remove()
             self.batch_options.grid_remove()
             self.pipeline_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid_remove()
             self.local_options.grid()
             self.list_browse_button.grid()
             self.list_browse_button.configure(text="Choose Videos…")
+        elif mode == "kb":
+            self.subtitle_var.set("Extract knowledge base facts from vlog videos using AI.")
+            self.url_label_var.set("Source Video Folder")
+            self.example_var.set("Choose the folder containing the raw .mp4 or .mkv videos")
+            self.primary_button_var.set("Start Extraction")
+            self.keep_sheets_check.grid_remove()
+            self.include_channel_tabs_check.grid_remove()
+            self.batch_options.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid()
+            self.list_browse_button.grid()
+            self.list_browse_button.configure(text="Choose Folder…")
+        elif mode == "kb_query":
+            self.subtitle_var.set("Ask questions against your extracted Vlog Knowledge Base.")
+            self.url_label_var.set("Your Question")
+            self.example_var.set("Example: What does the vlogger like to eat?")
+            self.primary_button_var.set("Ask Question")
+            self.keep_sheets_check.grid_remove()
+            self.include_channel_tabs_check.grid_remove()
+            self.batch_options.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid_remove()
+            self.list_browse_button.grid_remove()
+        elif mode == "video":
+            self.subtitle_var.set(
+                "Download every timeline preview without scrubbing through the video."
+            )
+            self.url_label_var.set("YouTube video URL")
+            self.example_var.set(f"Example: {VIDEO_EXAMPLE_URL}")
+            self.primary_button_var.set("Download Thumbnails")
+            self.keep_sheets_check.grid()
+            self.include_channel_tabs_check.grid_remove()
+            self.batch_options.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid_remove()
+            self.list_browse_button.grid_remove()
+            self.list_browse_button.configure(text="Choose List…")
+        elif mode == "transcript_video":
+            self.subtitle_var.set(
+                "Download only the English transcript (.vtt) for a specific YouTube video."
+            )
+            self.url_label_var.set("YouTube video URL")
+            self.example_var.set(f"Example: {VIDEO_EXAMPLE_URL}")
+            self.primary_button_var.set("Download Transcript")
+            self.keep_sheets_check.grid_remove()
+            self.include_channel_tabs_check.grid_remove()
+            self.batch_options.grid_remove()
+            self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
+            self.download_options.grid_remove()
+            self.kb_options.grid_remove()
+            self.list_browse_button.grid_remove()
+            self.list_browse_button.configure(text="Choose List…")
         else:
             self.subtitle_var.set(
                 "Download every timeline preview without scrubbing through the video."
@@ -542,6 +779,8 @@ class TimelineThumbnailApp:
             self.include_channel_tabs_check.grid_remove()
             self.batch_options.grid_remove()
             self.pipeline_options.grid_remove()
+            self.local_options.grid_remove()
+            self.kb_options.grid_remove()
             self.keep_sheets_check.grid()
             self.list_browse_button.grid_remove()
             self.list_browse_button.configure(text="Choose List…")
@@ -584,6 +823,11 @@ class TimelineThumbnailApp:
                 title="Choose Channel Workspace Folder",
                 initialdir=self.output_var.get() or str(Path.home())
             )
+        elif self.mode_var.get() == "kb":
+            selected = filedialog.askdirectory(
+                title="Choose Source Video Folder",
+                initialdir=self.output_var.get() or str(Path.home())
+            )
         else:
             initial_directory = (
                 str(self._last_link_list.parent)
@@ -611,8 +855,14 @@ class TimelineThumbnailApp:
         output = self.output_var.get().strip()
         if not url:
             mode = self.mode_var.get()
-            if mode == "batch":
+            if mode in ("batch", "transcript_batch"):
                 prompt = "Choose an exported video link list first."
+            elif mode == "local":
+                prompt = "Choose local video files first."
+            elif mode == "kb":
+                prompt = "Choose a source video folder first."
+            elif mode == "kb_query":
+                prompt = "Please enter a question first."
             else:
                 kind = "channel" if mode == "channel" else "video"
                 prompt = f"Paste a YouTube {kind} URL first."
@@ -645,6 +895,20 @@ class TimelineThumbnailApp:
                 name="batch-download",
                 daemon=True,
             )
+        elif mode == "transcript_batch":
+            self._worker = threading.Thread(
+                target=self._run_transcript_batch,
+                args=(url, output, self.resume_batch_var.get(), self.parallel_workers_var.get()),
+                name="transcript-batch",
+                daemon=True,
+            )
+        elif mode == "transcript_video":
+            self._worker = threading.Thread(
+                target=self._run_transcript_video,
+                args=(url, output),
+                name="transcript-video",
+                daemon=True,
+            )
         elif mode == "pipeline":
             self._worker = threading.Thread(
                 target=self._run_pipeline,
@@ -658,11 +922,32 @@ class TimelineThumbnailApp:
                 name="pipeline",
                 daemon=True,
             )
+        elif mode == "download":
+            self._worker = threading.Thread(
+                target=self._run_video_download,
+                args=(url, output),
+                name="video-download",
+                daemon=True,
+            )
         elif mode == "local":
             self._worker = threading.Thread(
                 target=self._run_local_detection,
                 args=(url, output),
                 name="local-detection",
+                daemon=True,
+            )
+        elif mode == "kb":
+            self._worker = threading.Thread(
+                target=self._run_kb_pipeline,
+                args=(url, output, self.kb_init_var.get(), self.kb_limit_var.get()),
+                name="kb-pipeline",
+                daemon=True,
+            )
+        elif mode == "kb_query":
+            self._worker = threading.Thread(
+                target=self._run_kb_query,
+                args=(url, output),
+                name="kb-query",
                 daemon=True,
             )
         else:
@@ -735,6 +1020,46 @@ class TimelineThumbnailApp:
         except BatchStoryboardCancelled as exc:
             self._events.put(("cancelled", str(exc)))
         except BatchStoryboardError as exc:
+            self._events.put(("error", str(exc)))
+        except Exception as exc:
+            self._events.put(("error", f"Unexpected error: {exc}"))
+
+    def _run_transcript_video(self, url: str, output: str) -> None:
+        from transcript_downloader import download_transcript
+        try:
+            download_transcript(
+                url,
+                output,
+                cancel_event=self._cancel_event,
+                progress_callback=lambda done, total, message: self._events.put(
+                    ("progress", (done, total, message))
+                ),
+                log_callback=lambda message: self._events.put(("log", message)),
+            )
+            self._events.put(("download_complete", None))
+        except StoryboardError as exc:
+            self._events.put(("error", str(exc)))
+        except Exception as exc:
+            self._events.put(("error", f"Unexpected error: {exc}"))
+
+    def _run_transcript_batch(
+        self, list_file: str, output: str, resume: bool, max_workers: int
+    ) -> None:
+        from batch_transcript_downloader import download_transcripts_from_list
+        try:
+            download_transcripts_from_list(
+                list_file,
+                output,
+                resume=resume,
+                workers=max_workers,
+                cancel_event=self._cancel_event,
+                progress_callback=lambda done, total, message: self._events.put(
+                    ("progress", (done, total, message))
+                ),
+                log_callback=lambda message: self._events.put(("log", message)),
+            )
+            self._events.put(("batch_complete", None))
+        except StoryboardError as exc:
             self._events.put(("error", str(exc)))
         except Exception as exc:
             self._events.put(("error", f"Unexpected error: {exc}"))
@@ -826,8 +1151,9 @@ class TimelineThumbnailApp:
                 
                 # We start subprocess manually so we can poll cancel_event
                 process = subprocess.Popen(
-                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
-                    universal_newlines=True, cwd=str(_project_root())
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace",
+                    universal_newlines=True, cwd=str(_project_root()),
+                    env={**os.environ, "PYTHONIOENCODING": "utf-8"}
                 )
                 
                 while True:
@@ -852,6 +1178,131 @@ class TimelineThumbnailApp:
         except (ChannelExportCancelled, BatchStoryboardCancelled) as exc:
             self._events.put(("cancelled", str(exc)))
         except (ChannelExportError, BatchStoryboardError, ValueError, RuntimeError) as exc:
+            self._events.put(("error", str(exc)))
+        except Exception as exc:
+            self._events.put(("error", f"Unexpected error: {exc}"))
+
+    def _run_kb_pipeline(
+        self, source_dir: str, output_dir: str, do_init: bool, limit: int
+    ) -> None:
+        try:
+            self._events.put(("log", "=== Starting Vlog Knowledge Base Pipeline ==="))
+            
+            src_path = Path(source_dir.strip().strip('"').strip("'"))
+            if not src_path.is_dir():
+                raise ValueError(f"Source video folder not found: {src_path}")
+            
+            out_path = Path(output_dir.strip().strip('"').strip("'"))
+            out_path.mkdir(parents=True, exist_ok=True)
+            
+            cmd = [_python_exe(), "-m", "vlog_kb.process"]
+            if do_init:
+                cmd.append("--init")
+                
+            if limit <= 0:
+                cmd.extend(["--limit", "999999"])
+            else:
+                cmd.extend(["--limit", str(limit)])
+                
+            env = os.environ.copy()
+            env["VLOG_VIDEOS"] = str(src_path.resolve())
+            env["VLOG_WORKSPACE"] = str(out_path.resolve())
+            env["PYTHONIOENCODING"] = "utf-8"
+            
+            self._events.put(("log", f"Source: {src_path}"))
+            self._events.put(("log", f"Workspace: {out_path}"))
+            self._events.put(("log", f"Executing: {' '.join(cmd)}"))
+            self._events.put(("progress", (0, 0, "[KB] Running knowledge extraction...")))
+            
+            import time
+            start_time = time.time()
+            
+            process = subprocess.Popen(
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace",
+                universal_newlines=True, cwd=str(Path(__file__).resolve().parent), env=env
+            )
+            
+            while True:
+                if self._cancel_event.is_set():
+                    process.kill()
+                    raise RuntimeError("KB pipeline cancelled by user.")
+                    
+                line = process.stdout.readline() if process.stdout else ""
+                if not line and process.poll() is not None:
+                    break
+                    
+                if line:
+                    self._events.put(("log", line.strip()))
+                    
+                    elapsed = time.time() - start_time
+                    elapsed_mins, elapsed_secs = divmod(int(elapsed), 60)
+                    time_str = f"Elapsed: {elapsed_mins:02d}:{elapsed_secs:02d}"
+                    self._events.put(("time_update", time_str))
+                    
+            if process.returncode != 0:
+                raise RuntimeError(f"KB pipeline failed with code {process.returncode}")
+                
+            self._events.put(("log", "Vlog Knowledge Base Pipeline Complete."))
+            self._last_output = out_path
+            self._events.put(("pipeline_complete", "Knowledge Base extraction completed successfully!\n\nCheck the Activity log for details."))
+            
+        except RuntimeError as exc:
+            self._events.put(("error", str(exc)))
+        except Exception as exc:
+            self._events.put(("error", f"Unexpected error: {exc}"))
+
+    def _run_kb_query(self, question: str, workspace_dir: str) -> None:
+        try:
+            self._events.put(("log", f"=== Asking Knowledge Base ==="))
+            
+            out_path = Path(workspace_dir.strip().strip('"').strip("'"))
+            if not out_path.is_dir():
+                raise ValueError(f"Workspace folder not found: {out_path}")
+            
+            cmd = [_python_exe(), "-m", "vlog_kb.ask", question.strip()]
+            
+            env = os.environ.copy()
+            env["VLOG_WORKSPACE"] = str(out_path.resolve())
+            env["PYTHONIOENCODING"] = "utf-8"
+            
+            self._events.put(("log", f"Workspace: {out_path}"))
+            self._events.put(("log", f"Question: {question}"))
+            self._events.put(("progress", (0, 0, "[KB] Querying...")))
+            
+            process = subprocess.Popen(
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace",
+                universal_newlines=True, cwd=str(Path(__file__).resolve().parent), env=env
+            )
+            
+            full_output = []
+            while True:
+                if self._cancel_event.is_set():
+                    process.kill()
+                    raise RuntimeError("KB query cancelled by user.")
+                    
+                line = process.stdout.readline() if process.stdout else ""
+                if not line and process.poll() is not None:
+                    break
+                    
+                if line:
+                    self._events.put(("log", line.strip()))
+                    full_output.append(line)
+                    
+            if process.returncode != 0:
+                raise RuntimeError(f"KB query failed with code {process.returncode}")
+                
+            self._events.put(("log", "\nQuery Complete."))
+            self._last_output = out_path
+            
+            # Format output for popup
+            out_str = "".join(full_output).strip()
+            # Extract just the answer part if possible to make popup cleaner, or just show all
+            if "--- Answer ---" in out_str:
+                out_str = out_str.split("--- Answer ---")[-1].strip()
+                
+            self._events.put(("pipeline_complete", f"Query finished!\n\nAnswer:\n{out_str}"))
+            
+        except RuntimeError as exc:
             self._events.put(("error", str(exc)))
         except Exception as exc:
             self._events.put(("error", f"Unexpected error: {exc}"))
@@ -919,8 +1370,9 @@ class TimelineThumbnailApp:
             
             # Subprocess to run docker
             process = subprocess.Popen(
-                cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
-                universal_newlines=True, cwd=str(_project_root())
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace",
+                universal_newlines=True, cwd=str(_project_root()),
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"}
             )
             
             import time
@@ -969,6 +1421,58 @@ class TimelineThumbnailApp:
         except Exception as exc:
             self._events.put(("error", f"Unexpected error: {exc}"))
 
+    def _run_video_download(self, source: str, output: str) -> None:
+        """Download real video files from a channel, playlist or link list."""
+
+        try:
+            source = source.strip().strip('"').strip("'")
+            label_to_key = {v: k for k, v in QUALITY_LABELS.items()}
+            quality = label_to_key.get(self.dl_quality_var.get(), "highest")
+            limit = self.dl_limit_var.get() or None
+            # A local file means the exported link list rather than a URL.
+            from_list = Path(source).is_file()
+            out_dir = Path(output) / "videos"
+
+            self._events.put(("log", f"Source: {source}"))
+            self._events.put(("log",
+                f"Quality: {QUALITY_LABELS[quality]}"
+                + (f" | stop after {limit}" if limit else " | no limit")
+                + f" | {self.dl_workers_var.get()} parallel"
+                + (" | resume on" if self.dl_resume_var.get() else " | resume off")))
+
+            result = download_videos(
+                source,
+                out_dir,
+                quality=quality,
+                max_videos=limit,
+                resume=self.dl_resume_var.get(),
+                workers=self.dl_workers_var.get(),
+                from_link_list=from_list,
+                cancel_event=self._cancel_event,
+                progress_callback=lambda done, total, msg:
+                    self._events.put(("progress", (done, total, msg))),
+                log_callback=lambda msg: self._events.put(("log", msg)),
+            )
+            self._events.put(("video_download_complete", result))
+        except VideoDownloadCancelled as exc:
+            self._events.put(("cancelled", str(exc)))
+        except Exception as exc:
+            self._events.put(("error", f"{type(exc).__name__}: {exc}"))
+
+    def _handle_video_download_complete(self, result: VideoDownloadResult) -> None:
+        self.progress.stop()
+        self.progress.configure(mode="determinate")
+        self.progress_var.set(100)
+        self._last_output = result.output_directory
+        self.status_var.set(result.summary)
+        self._set_running(False)
+        self.open_button.configure(state="normal")
+        detail = result.summary
+        if result.failed:
+            failures = "; ".join(f"{vid}: {err[:80]}" for vid, err in result.failed[:8])
+            detail = f"{detail}  |  failed (re-run retries only these): {failures}"
+        messagebox.showinfo(APP_NAME, detail + "\n\n" + str(result.output_directory))
+
     def _cancel_download(self) -> None:
         if self._worker and self._worker.is_alive():
             self._cancel_event.set()
@@ -1004,6 +1508,8 @@ class TimelineThumbnailApp:
                     self._handle_channel_complete(payload)  # type: ignore[arg-type]
                 elif event == "batch_complete":
                     self._handle_batch_complete(payload)  # type: ignore[arg-type]
+                elif event == "video_download_complete":
+                    self._handle_video_download_complete(payload)  # type: ignore[arg-type]
                 elif event == "pipeline_complete":
                     self._handle_pipeline_complete(payload)  # type: ignore[arg-type]
                 elif event == "cancelled":
@@ -1102,6 +1608,8 @@ class TimelineThumbnailApp:
         self.pipe_fetch_check.configure(state=normal_or_disabled)
         self.pipe_download_check.configure(state=normal_or_disabled)
         self.pipe_detect_check.configure(state=normal_or_disabled)
+        self.kb_init_check.configure(state=normal_or_disabled)
+        self.kb_limit_spin.configure(state="disabled" if running else "normal")
         self.parallel_workers_spinbox.configure(
             state="disabled" if running else "readonly"
         )
@@ -1111,6 +1619,8 @@ class TimelineThumbnailApp:
         self.batch_mode_button.configure(state=normal_or_disabled)
         self.pipeline_mode_button.configure(state=normal_or_disabled)
         self.local_mode_button.configure(state=normal_or_disabled)
+        self.kb_mode_button.configure(state=normal_or_disabled)
+        self.kb_query_mode_button.configure(state=normal_or_disabled)
         self.download_button.configure(state=normal_or_disabled)
         self.cancel_button.configure(state="normal" if running else "disabled")
         if running:

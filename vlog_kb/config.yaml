@@ -1,0 +1,25 @@
+paths:
+  videos: "X:/ytdl/varsharekhate24/videos"
+  workspace: "X:/ytdl/varsharekhate24/knowledge_base"
+
+database:
+  connection_string: "sqlite:///X:/ytdl/varsharekhate24/knowledge_base/db/vlog_knowledge.db"
+
+transcription:
+  model_size: "large-v3"
+  device: "cuda"
+  compute_type: "float16"
+  language: null
+
+diarization:
+  model: "pyannote/speaker-diarization-3.1"
+
+llm:
+  provider: "openai"
+  base_url: "http://localhost:1234/v1"
+  api_key: "lm-studio"
+  model: "local-model"
+
+qdrant:
+  url: "http://localhost:6333"
+  collection_name: "vlog_transcripts"

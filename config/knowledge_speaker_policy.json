@@ -1,0 +1,17 @@
+{
+  "varsha": {
+    "auto_attribute_statuses": [
+      "SAFE_AUTO_ATTRIBUTION"
+    ],
+    "review_only_statuses": [
+      "REVIEW_REQUIRED"
+    ],
+    "never_auto_attribute_statuses": [
+      "DO_NOT_ATTRIBUTE",
+      "UNRESOLVED",
+      "CLUSTER_PENDING_VALIDATION",
+      "MUSIC_OR_SONG",
+      "EXCLUDED_SHORT"
+    ]
+  }
+}

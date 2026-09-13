@@ -25,3 +25,11 @@ manifest.json
 *.mp4
 *.mkv
 *.jpg
+
+# runs and their output
+data/
+test_out/
+scratch/
+*.log
+*.vtt
+vlog_kb/.env
